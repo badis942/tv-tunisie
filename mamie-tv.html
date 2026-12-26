@@ -130,9 +130,12 @@
   .ch.playing{background:rgba(231,0,19,.18)}
   .ch.playing .n{background:var(--red);color:#fff}
   .ch.playing .live{opacity:1}
-  .ch.sel{background:#fff;color:#111}
-  .ch.sel .n{background:#111;color:#fff}
-  .ch.sel.playing .n{background:var(--red)}
+  .ch.sel{background:#ffd34d;color:#000;box-shadow:0 0 0 .35vh #fff, 0 .8vh 2.5vh rgba(255,211,77,.45);position:relative;z-index:1}
+  .ch.sel .nm{font-weight:700}
+  .ch.sel .n{background:#000;color:#ffd34d}
+  .ch.sel.playing .n{background:var(--red);color:#fff}
+  .ch.sel .live{background:#000}
+  .clock{display:none !important}
   .help{font-size:1.4vh;line-height:1.9}
   .help b{padding:0 .5vw;border-radius:.5vh}
 </style>
