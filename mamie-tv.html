@@ -397,13 +397,21 @@
     }
   }
 
+  var lastDigit = null, lastDigitT = 0;
   var BACK = ['Escape','BrowserBack','GoBack','Backspace','XF86Back'];
   document.addEventListener('keydown', function(e){
     var k = e.key;
     wakeCursor(false);
     if(CHANNELS[playing] && CHANNELS[playing].page){ try{ serie.contentWindow.postMessage({cmd:'kick'}, '*'); }catch(x){} }
     var d = digitOf(e);
-    if(d !== null){ e.preventDefault(); typeDigit(d); return; }
+    if(d !== null){
+      e.preventDefault();
+      // Télécommande de la TV via HDMI (Anynet+/CEC) : une pression arrive souvent en double -> on ignore le doublon
+      var now = Date.now();
+      if(e.repeat || (d === lastDigit && now - lastDigitT < 350)) return;
+      lastDigit = d; lastDigitT = now;
+      typeDigit(d); return;
+    }
     if(k === 'PageUp' || k === 'ChannelUp' || k === 'MediaTrackPrevious'){ e.preventDefault(); play(playing - 1); return; }
     if(k === 'PageDown' || k === 'ChannelDown' || k === 'MediaTrackNext'){ e.preventDefault(); play(playing + 1); return; }
     if(k === ' ' || k === 'MediaPlayPause'){ e.preventDefault(); if(CHANNELS[playing] && CHANNELS[playing].page){ try{ serie.contentWindow.postMessage({cmd:'toggle'}, '*'); }catch(x){} return; } if(video.paused) video.play().catch(function(){}); else video.pause(); return; }
