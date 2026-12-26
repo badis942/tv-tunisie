@@ -78,6 +78,18 @@ window.addEventListener("message", function(e){
   if(e.data.cmd === "kick" && !playingNow){ player.unMute(); player.playVideo(); }
 });
 
+// Télécommande quand la page est ouverte seule (box Xiaomi / Fully) :
+// n'importe quelle touche relance si bloqué, OK = pause/lecture, ◀ ▶ = épisode précédent/suivant
+document.addEventListener("keydown", function(e){
+  if(!player || !player.getPlayerState) return;
+  var k = e.key, playingNow = player.getPlayerState() === YT.PlayerState.PLAYING;
+  if(k === "ArrowRight" || k === "MediaTrackNext"){ e.preventDefault(); player.unMute(); player.nextVideo(); return; }
+  if(k === "ArrowLeft" || k === "MediaTrackPrevious"){ e.preventDefault(); player.unMute(); player.previousVideo(); return; }
+  if(!playingNow){ e.preventDefault(); player.unMute(); player.playVideo(); return; }
+  if(k === "Enter" || k === " " || k === "MediaPlayPause"){ e.preventDefault(); player.pauseVideo(); }
+}, true);
+document.addEventListener("click", function(){ if(player && player.playVideo){ player.unMute(); player.playVideo(); } });
+
 var s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
 setTimeout(function(){ if(!player) msg("Connexion à YouTube impossible…"); }, 15000);
 </script>

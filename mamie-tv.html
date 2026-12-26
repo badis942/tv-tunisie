@@ -97,6 +97,10 @@
     .help{display:none}
   }
 
+  .grpbar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;border-radius:16px;
+    background:var(--red);font-size:22px;font-weight:800;letter-spacing:2px;text-transform:uppercase}
+  .grpbar span{font-size:20px;opacity:.85}
+  .grpbar small{display:block;text-align:center;font-size:12px;font-weight:600;letter-spacing:1px;opacity:.8;text-transform:none}
   #list{overflow-y:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:4px 6px 4px 2px;scrollbar-width:none}
   #list::-webkit-scrollbar{display:none}
   .grp{font-size:14px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--red2);margin:10px 4px 0}
@@ -131,9 +135,11 @@
       </div>
       <h1>TV Tunisie<small>Parabole de Djerba</small></h1>
     </div>
+    <div class="grpbar"><span>◀</span><div><div id="grpName">Chaînes</div><small id="grpPos"></small></div><span>▶</span></div>
     <div id="list"></div>
     <div class="help">
       <b>OK</b> liste / choisir · <b>▲ ▼</b> zapper<br>
+      <b>◀ ▶</b> catégories (dans la liste)<br>
       <b>1 2 3…</b> numéro de chaîne · <b>0</b> infos
     </div>
   </nav>
@@ -213,12 +219,9 @@
   }
 
   function buildList(){
-    list.innerHTML = ""; items = [];
-    var lastGroup = null;
+    list.innerHTML = ""; items = []; groups = [];
     CHANNELS.forEach(function(c, i){
-      if(c.group !== lastGroup){
-        var h = document.createElement('div'); h.className = 'grp'; h.textContent = c.group; list.appendChild(h); lastGroup = c.group;
-      }
+      if(groups.indexOf(c.group) < 0) groups.push(c.group);
       var b = document.createElement('button');
       b.className = 'ch';
       b.innerHTML = '<span class="n">' + (c.num || (i + 1)) + '</span>' +
@@ -284,6 +287,26 @@
   video.addEventListener('playing', function(){ loading(false); say(""); retries = 0; });
   video.addEventListener('waiting', function(){ if(!document.body.classList.contains('serie')) loading(true); });
 
+  // ---- Catégories (◀ ▶ dans la liste, comme Televizo) ----
+  var groups = [], curGroup = null;
+  function showGroup(g){
+    curGroup = g;
+    items.forEach(function(b, j){ b.style.display = CHANNELS[j].group === g ? '' : 'none'; });
+    document.getElementById('grpName').textContent = g;
+    document.getElementById('grpPos').textContent = (groups.indexOf(g) + 1) + ' / ' + groups.length;
+  }
+  function inGroup(){ var r = []; CHANNELS.forEach(function(c, j){ if(c.group === curGroup) r.push(j); }); return r; }
+  function moveSel(d){
+    var r = inGroup(); if(!r.length) return;
+    var p = r.indexOf(sel); p = p < 0 ? 0 : (p + d + r.length) % r.length;
+    setSel(r[p]);
+  }
+  function changeGroup(d){
+    if(!groups.length) return;
+    var g = groups[(groups.indexOf(curGroup) + d + groups.length) % groups.length];
+    showGroup(g); setSel(inGroup()[0]);
+  }
+
   // ---- Interface ----
   function setSel(i){
     if(!items.length) return;
@@ -303,7 +326,7 @@
     clearTimeout(osdT); osdT = setTimeout(function(){ osd.classList.remove('show'); if(!isOpen()) clock.classList.remove('show'); }, 4000);
   }
   function isOpen(){ return panel.classList.contains('open'); }
-  function openPanel(){ setSel(playing); panel.classList.add('open'); clock.classList.add('show'); armPanel(); }
+  function openPanel(){ if(CHANNELS[playing]) showGroup(CHANNELS[playing].group); setSel(playing); panel.classList.add('open'); clock.classList.add('show'); armPanel(); }
   function closePanel(){ panel.classList.remove('open'); clearTimeout(panelT); }
   function armPanel(){ clearTimeout(panelT); panelT = setTimeout(closePanel, 8000); }
 
@@ -353,10 +376,11 @@
 
     if(isOpen()){
       armPanel();
-      if(k === 'ArrowUp'){ e.preventDefault(); setSel(sel - 1); }
-      else if(k === 'ArrowDown'){ e.preventDefault(); setSel(sel + 1); }
-      else if(k === 'Enter' || k === 'ArrowRight'){ e.preventDefault(); if(sel !== playing) play(sel); closePanel(); }
-      else if(k === 'ArrowLeft'){ e.preventDefault(); closePanel(); }
+      if(k === 'ArrowUp'){ e.preventDefault(); moveSel(-1); }
+      else if(k === 'ArrowDown'){ e.preventDefault(); moveSel(1); }
+      else if(k === 'ArrowLeft'){ e.preventDefault(); changeGroup(-1); }
+      else if(k === 'ArrowRight'){ e.preventDefault(); changeGroup(1); }
+      else if(k === 'Enter'){ e.preventDefault(); if(sel !== playing) play(sel); closePanel(); }
     } else {
       if(k === 'ArrowUp'){ e.preventDefault(); play(playing - 1); }
       else if(k === 'ArrowDown'){ e.preventDefault(); play(playing + 1); }
@@ -419,7 +443,7 @@
     fetch(PLAYLIST + "?t=" + Date.now(), { cache: "no-store" }).then(function(r){ return r.text(); }).then(function(t){
       var fresh = parse(t); if(!fresh.length) return; fresh = withSeries(fresh);
       var curId = CHANNELS[playing] && CHANNELS[playing].id;
-      CHANNELS = fresh; buildList();
+      CHANNELS = fresh; buildList(); if(curGroup) showGroup(groups.indexOf(curGroup) > -1 ? curGroup : groups[0]);
       CHANNELS.forEach(function(c, i){ if(c.id === curId) playing = i; });
       items.forEach(function(b, j){ b.classList.toggle('playing', j === playing); });
     }).catch(function(){});
