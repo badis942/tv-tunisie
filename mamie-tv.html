@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TV Tunisie">
+<meta name="theme-color" content="#000000">
+<title>TV Tunisie</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23e70013'/%3E%3Ccircle cx='32' cy='32' r='17' fill='%23fff'/%3E%3Ccircle cx='35' cy='32' r='11' fill='%23e70013'/%3E%3Ccircle cx='38' cy='32' r='9' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%23e70013'/%3E%3Ccircle cx='90' cy='90' r='48' fill='%23fff'/%3E%3Ccircle cx='98' cy='90' r='31' fill='%23e70013'/%3E%3Ccircle cx='106' cy='90' r='25' fill='%23fff'/%3E%3C/svg%3E">
+
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Noto+Kufi+Arabic:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/mpegts.js@1/dist/mpegts.js"></script>
+<style>
+  :root{--red:#e70013;--red2:#ff3b4a;--focus:#ffd34d;--txt:#f5f5f7;--mute:#9a9aa6}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;background:#000;color:var(--txt);overflow:hidden;
+    font-family:"Outfit",system-ui,-apple-system,"Segoe UI",sans-serif}
+  body.nocursor, body.nocursor *{cursor:none !important}
+  .ar{font-family:"Noto Kufi Arabic","Outfit",sans-serif;direction:rtl}
+
+  /* Vidéo plein écran */
+  video{position:fixed;inset:0;width:100vw;height:100vh;object-fit:fill;background:#000}  /* plein écran, sans bandes noires */
+
+  /* Séries YouTube (Choufli Hal…) : lecteur plein écran, la télécommande reste sur l'appli */
+  #serie{position:fixed;inset:0;width:100vw;height:100vh;border:0;background:#000;display:none;pointer-events:none}
+  body.serie #serie{display:block}
+  body.serie video{visibility:hidden}
+  body.serie .spinner, body.serie .msg{display:none !important}
+
+  /* Bandeau chaîne (OSD) */
+  .osd{position:fixed;left:4vw;bottom:6vh;display:flex;align-items:center;gap:18px;
+    background:linear-gradient(90deg,rgba(0,0,0,.85),rgba(0,0,0,.55));backdrop-filter:blur(10px);
+    border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:14px 26px 14px 14px;
+    transition:opacity .35s, transform .35s;opacity:0;transform:translateY(12px);pointer-events:none}
+  .osd.show{opacity:1;transform:none}
+  .osd .num{width:64px;height:64px;border-radius:16px;background:var(--red);display:grid;place-items:center;
+    font-size:36px;font-weight:800;box-shadow:0 8px 30px rgba(231,0,19,.5)}
+  .osd .name{font-size:28px;font-weight:700}
+  .osd .sub{display:flex;align-items:center;gap:10px;margin-top:2px;color:var(--mute);font-size:16px}
+  .badge{font-size:12px;font-weight:800;letter-spacing:1px;background:var(--red);color:#fff;padding:3px 8px;border-radius:6px;
+    display:inline-flex;align-items:center;gap:6px}
+  .badge i{width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1.3s infinite}
+  @keyframes pulse{50%{opacity:.25}}
+  .digits{position:fixed;top:4vh;left:50%;transform:translateX(-50%);font-size:72px;font-weight:800;color:#fff;
+    background:rgba(0,0,0,.7);border:2px solid rgba(255,255,255,.15);padding:6px 34px;border-radius:20px;
+    font-variant-numeric:tabular-nums;letter-spacing:6px;display:none;text-shadow:0 4px 20px rgba(0,0,0,.6)}
+  .digits.show{display:block}
+  .digits.bad{color:var(--red2);font-size:28px;letter-spacing:0;padding:18px 28px}
+  .stats{position:fixed;top:4vh;left:4vw;font:14px/1.6 ui-monospace,Consolas,monospace;background:rgba(0,0,0,.8);
+    border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:12px 16px;display:none;white-space:pre;color:#cfe}
+  .stats.show{display:block}
+  .clock{position:fixed;top:4vh;right:4vw;font-size:22px;font-variant-numeric:tabular-nums;color:#fff;
+    background:rgba(0,0,0,.55);padding:8px 16px;border-radius:999px;transition:opacity .35s;opacity:0}
+  .clock.show{opacity:1}
+
+  /* Panneau des chaînes */
+  .panel{position:fixed;top:0;left:0;bottom:0;width:min(420px,88vw);padding:5vh 24px;
+    background:linear-gradient(90deg,rgba(7,7,10,.96),rgba(7,7,10,.85) 70%,rgba(7,7,10,0));
+    transform:translateX(-105%);transition:transform .3s ease;display:flex;flex-direction:column;gap:14px}
+  .panel.open{transform:none}
+  body:has(.panel.open) .osd{opacity:0}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+  .logo{width:44px;height:44px;border-radius:12px;background:var(--red);display:grid;place-items:center}
+  .brand h1{margin:0;font-size:24px;font-weight:800}
+  .brand small{display:block;color:var(--mute);font-size:13px;font-weight:400}
+  .ch{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:16px;padding:16px;
+    border-radius:18px;background:rgba(255,255,255,.05);border:3px solid transparent;transition:transform .15s,border-color .15s,background .15s}
+  .ch .n{flex:none;width:58px;height:58px;border-radius:14px;display:grid;place-items:center;font-size:30px;font-weight:800;
+    background:#1a1a22}
+  .ch .nm{font-size:22px;font-weight:600}
+  .ch .ar{display:block;text-align:left;color:var(--mute);font-size:16px}
+  .ch .live{margin-left:auto;font-size:12px;font-weight:800;color:var(--red2);letter-spacing:1px;opacity:0}
+  .ch.playing{background:linear-gradient(135deg,rgba(231,0,19,.30),rgba(231,0,19,.08))}
+  .ch.playing .n{background:var(--red)}
+  .ch.playing .live{opacity:1}
+  .ch.sel{border-color:var(--focus);transform:scale(1.03);background:rgba(255,255,255,.10)}
+  .help{margin-top:auto;color:var(--mute);font-size:14px;line-height:1.7}
+  .help b{color:#fff;background:rgba(255,255,255,.1);padding:1px 8px;border-radius:6px;font-weight:600}
+
+  /* Chargement / message */
+  .spinner{position:fixed;left:50%;top:50%;width:56px;height:56px;margin:-28px;border-radius:50%;
+    border:4px solid rgba(255,255,255,.15);border-top-color:var(--red2);animation:spin .9s linear infinite;display:none}
+  body.loading .spinner{display:block}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .msg{position:fixed;left:50%;top:58%;transform:translateX(-50%);background:rgba(0,0,0,.8);padding:12px 20px;border-radius:12px;
+    font-size:18px;display:none;text-align:center;max-width:90vw}
+  .msg.show{display:block}
+
+  /* Petit écran (iPhone) */
+  @media (max-width:600px){
+    .osd{left:12px;right:12px;bottom:calc(14px + env(safe-area-inset-bottom))}
+    .osd .num{width:52px;height:52px;font-size:28px}
+    .osd .name{font-size:22px}
+    .help{display:none}
+  }
+
+  #list{overflow-y:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:4px 6px 4px 2px;scrollbar-width:none}
+  #list::-webkit-scrollbar{display:none}
+  .grp{font-size:14px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--red2);margin:10px 4px 0}
+  .ch .n{font-size:24px}
+  .ch img{width:44px;height:44px;object-fit:contain;flex:none;border-radius:8px;background:rgba(255,255,255,.06)}
+  .osd img{width:64px;height:64px;object-fit:contain;border-radius:12px;background:rgba(255,255,255,.08)}
+  .osd .grpname{color:var(--mute);font-size:15px}
+</style>
+</head>
+<body>
+  <video id="v" playsinline autoplay></video>
+  <iframe id="serie" allow="autoplay; encrypted-media" title="Série"></iframe>
+  <div class="spinner"></div>
+  <div class="msg" id="msg"></div>
+  <div class="clock" id="clock">--:--</div>
+  <div class="digits" id="digits"></div>
+  <div class="stats" id="stats"></div>
+
+  <div class="osd" id="osd">
+    <div class="num" id="osdNum">1</div>
+    <img id="osdLogo" alt="" hidden>
+    <div>
+      <div class="name" id="osdName"></div>
+      <div class="sub"><span class="badge" id="osdBadge"><i></i>DIRECT</span><span class="grpname" id="osdGrp"></span></div>
+    </div>
+  </div>
+
+  <nav class="panel" id="panel">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="26" height="26" viewBox="0 0 30 30"><circle cx="15" cy="15" r="11" fill="#fff"/><circle cx="16.6" cy="15" r="7" fill="#e70013"/><circle cx="18.4" cy="15" r="5.6" fill="#fff"/><polygon fill="#e70013" points="18.7,15 22.5,13.6 20.2,16.9 20.2,13.1 22.5,16.4"/></svg>
+      </div>
+      <h1>TV Tunisie<small>Parabole de Djerba</small></h1>
+    </div>
+    <div id="list"></div>
+    <div class="help">
+      <b>OK</b> liste / choisir · <b>▲ ▼</b> zapper<br>
+      <b>1 2 3…</b> numéro de chaîne · <b>0</b> infos
+    </div>
+  </nav>
+
+<script>
+(function(){
+  // ---- Réglages ----
+  // Adresse du Raspberry de Djerba (via Tailscale) : playlist + relais des flux
+  var SERVER = "https://maison-djerba.tail2cd266.ts.net:8444";
+  var PLAYLIST = SERVER + "/playlist.m3u";
+
+  // Séries qui tournent en boucle comme une chaîne (lecteur YouTube officiel).
+  // Les saisons se règlent dans choufli.html sur GitHub : rien à changer ici.
+  var SERIES = [
+    { num: 30, name: "Choufli Hal", group: "Séries", id: "serie:choufli",
+      page: "https://badis942.github.io/tv-tunisie/choufli.html" }
+  ];
+  function withSeries(list){
+    return list.concat(SERIES.map(function(x){ return { num: x.num, name: x.name, group: x.group, id: x.id, page: x.page, logo: "" }; }));
+  }
+  var serie = document.getElementById('serie');
+
+  var CHANNELS = [];
+  var video = document.getElementById('v');
+  var panel = document.getElementById('panel');
+  var list = document.getElementById('list');
+  var osd = document.getElementById('osd');
+  var clock = document.getElementById('clock');
+  var msg = document.getElementById('msg');
+  var player = null, playing = 0, sel = 0, osdT, panelT, cursorT, retryT, retries = 0, items = [];
+
+  function say(t){ msg.textContent = t || ""; msg.classList.toggle('show', !!t); }
+  function loading(on){ document.body.classList.toggle('loading', !!on); }
+
+  // ---- Lecture de la playlist (avec catégories) ----
+  function attr(line, name){ var m = new RegExp(name + '="([^"]*)"').exec(line); return m ? m[1] : ""; }
+  function parse(text){
+    var out = [], cur = null;
+    text.split(/\r?\n/).forEach(function(l){
+      l = l.trim();
+      if(/^#EXTINF/i.test(l)){
+        var q = false, cut = -1;
+        for(var i = 0; i < l.length; i++){ if(l[i] === '"') q = !q; else if(l[i] === ',' && !q){ cut = i; break; } }
+        cur = { name: cut > -1 ? l.slice(cut + 1).trim() : "?", num: +attr(l, 'tvg-chno') || 0,
+                group: attr(l, 'group-title') || "Autres", logo: attr(l, 'tvg-logo') || attr(l, 'logo') };
+      } else if(l && l[0] !== '#' && cur){
+        // On passe par le relais du Pi (port 9983) : même adresse que la playlist, avec autorisation CORS
+        var u = new URL(l, PLAYLIST);
+        cur.url = SERVER + u.pathname + u.search;
+        cur.id = u.pathname;
+        if(cur.logo){ try{ var g = new URL(cur.logo, PLAYLIST); cur.logo = u.protocol + '//' + u.host + g.pathname; }catch(e){ cur.logo = ""; } }
+        out.push(cur); cur = null;
+      }
+    });
+    return out;
+  }
+
+  function loadPlaylist(){
+    say(""); loading(true);
+    fetch(PLAYLIST + "?t=" + Date.now(), { cache: "no-store" })
+      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function(t){
+        CHANNELS = parse(t);
+        if(!CHANNELS.length) throw new Error("vide");
+        CHANNELS = withSeries(CHANNELS);
+        if(!CHANNELS.length) throw new Error("vide");
+        buildList();
+        var start = 0;
+        try{ var last = localStorage.getItem('ch'); CHANNELS.forEach(function(c, i){ if(c.id === last) start = i; }); }catch(e){}
+        play(start);
+      })
+      .catch(function(){
+        loading(false);
+        say("Connexion au Raspberry impossible (Tailscale ?). Nouvel essai dans 15 s…");
+        setTimeout(loadPlaylist, 15000);
+      });
+  }
+
+  function buildList(){
+    list.innerHTML = ""; items = [];
+    var lastGroup = null;
+    CHANNELS.forEach(function(c, i){
+      if(c.group !== lastGroup){
+        var h = document.createElement('div'); h.className = 'grp'; h.textContent = c.group; list.appendChild(h); lastGroup = c.group;
+      }
+      var b = document.createElement('button');
+      b.className = 'ch';
+      b.innerHTML = '<span class="n">' + (c.num || (i + 1)) + '</span>' +
+        (c.logo ? '<img src="' + c.logo + '" alt="" onerror="this.remove()">' : '') +
+        '<span><span class="nm"></span></span><span class="live">● DIRECT</span>';
+      b.querySelector('.nm').textContent = c.name;
+      b.addEventListener('click', function(e){ e.stopPropagation(); play(i); closePanel(); });
+      b.addEventListener('mouseenter', function(){ setSel(i); });
+      list.appendChild(b); items.push(b);
+    });
+  }
+
+  // ---- Lecteur MPEG-TS (H.264 / AAC envoyés par le Pi) ----
+  function stop(){
+    clearTimeout(retryT);
+    if(player){ try{ player.pause(); player.unload(); player.detachMediaElement(); player.destroy(); }catch(e){} player = null; }
+  }
+  function stopSerie(){
+    if(document.body.classList.contains('serie')){ document.body.classList.remove('serie'); serie.removeAttribute('src'); }
+  }
+  function startSerie(c){
+    stop(); say(""); loading(false);
+    document.body.classList.add('serie');
+    if(serie.getAttribute('src') !== c.page) serie.setAttribute('src', c.page);
+  }
+  function start(c){
+    if(c.page){ startSerie(c); return; }
+    stopSerie();
+    stop(); say(""); loading(true);
+    if(!window.mpegts || !mpegts.getFeatureList().mseLivePlayback){ loading(false); say("Ce navigateur ne sait pas lire ce flux."); return; }
+    player = mpegts.createPlayer({ type: 'mpegts', isLive: true, url: c.url }, {
+      enableWorker: true,
+      enableStashBuffer: true,
+      stashInitialSize: 1024 * 1024,      // réserve de départ plus grande = moins de saccades
+      liveBufferLatencyChasing: false,    // ne pas accélérer la vidéo pour rattraper le direct
+      autoCleanupSourceBuffer: true,
+      lazyLoad: false
+    });
+    player.attachMediaElement(video);
+    player.on(mpegts.Events.ERROR, function(){ retry(c); });
+    player.on(mpegts.Events.LOADING_COMPLETE, function(){ retry(c); });   // flux coupé par le serveur
+    player.load();
+    video.play().catch(function(){ say("Appuyez sur OK pour lancer la vidéo."); });
+  }
+  function retry(c){
+    clearTimeout(retryT);
+    if(retries >= 6){ loading(false); say("Chaîne indisponible. Appuyez sur OK pour réessayer."); return; }
+    retries++; loading(true);
+    retryT = setTimeout(function(){ if(CHANNELS[playing] === c) start(c); }, 3000);   // laisser le tuner se caler
+  }
+
+  function play(i){
+    if(!CHANNELS.length) return;
+    playing = (i + CHANNELS.length) % CHANNELS.length;
+    retries = 0;
+    setSel(playing);
+    items.forEach(function(b, j){ b.classList.toggle('playing', j === playing); });
+    try{ localStorage.setItem('ch', CHANNELS[playing].id); }catch(e){}
+    showOsd();
+    start(CHANNELS[playing]);
+  }
+
+  video.addEventListener('playing', function(){ loading(false); say(""); retries = 0; });
+  video.addEventListener('waiting', function(){ if(!document.body.classList.contains('serie')) loading(true); });
+
+  // ---- Interface ----
+  function setSel(i){
+    if(!items.length) return;
+    sel = (i + CHANNELS.length) % CHANNELS.length;
+    items.forEach(function(b, j){ b.classList.toggle('sel', j === sel); });
+    items[sel].scrollIntoView({ block: 'nearest' });
+  }
+  function showOsd(){
+    var c = CHANNELS[playing]; if(!c) return;
+    document.getElementById('osdNum').textContent = c.num || (playing + 1);
+    document.getElementById('osdName').textContent = c.name;
+    document.getElementById('osdGrp').textContent = c.group;
+    document.getElementById('osdBadge').innerHTML = c.page ? 'SÉRIE' : '<i></i>DIRECT';
+    var lg = document.getElementById('osdLogo');
+    if(c.logo){ lg.src = c.logo; lg.hidden = false; lg.onerror = function(){ lg.hidden = true; }; } else lg.hidden = true;
+    osd.classList.add('show'); clock.classList.add('show');
+    clearTimeout(osdT); osdT = setTimeout(function(){ osd.classList.remove('show'); if(!isOpen()) clock.classList.remove('show'); }, 4000);
+  }
+  function isOpen(){ return panel.classList.contains('open'); }
+  function openPanel(){ setSel(playing); panel.classList.add('open'); clock.classList.add('show'); armPanel(); }
+  function closePanel(){ panel.classList.remove('open'); clearTimeout(panelT); }
+  function armPanel(){ clearTimeout(panelT); panelT = setTimeout(closePanel, 8000); }
+
+  // ---- Chiffres : numéro de chaîne (1, 13, 18…) ----
+  var digitsEl = document.getElementById('digits'), buf = "", bufT;
+  function maxNum(){ var m = 0; CHANNELS.forEach(function(c){ if(c.num > m) m = c.num; }); return m; }
+  function digitOf(e){
+    var m = /^(?:Digit|Numpad)([0-9])$/.exec(e.code || "");
+    if(m) return m[1];
+    if(/^[0-9]$/.test(e.key)) return e.key;
+    return null;
+  }
+  function typeDigit(d){
+    if(buf === "" && d === "0"){ toggleStats(); return; }
+    buf += d;
+    digitsEl.className = 'digits show'; digitsEl.textContent = buf;
+    clearTimeout(bufT);
+    if(+buf * 10 > maxNum() || buf.length >= 3) bufT = setTimeout(commitDigits, 400);
+    else bufT = setTimeout(commitDigits, 1500);
+  }
+  function commitDigits(){
+    clearTimeout(bufT);
+    var n = +buf; buf = "";
+    var idx = -1;
+    CHANNELS.forEach(function(c, i){ if(idx < 0 && c.num === n) idx = i; });
+    if(idx > -1){
+      digitsEl.className = 'digits'; closePanel();
+      if(idx !== playing) play(idx); else showOsd();
+    } else {
+      digitsEl.className = 'digits show bad'; digitsEl.textContent = "Chaîne " + n + " inexistante";
+      bufT = setTimeout(function(){ digitsEl.className = 'digits'; }, 1800);
+    }
+  }
+
+  var BACK = ['Escape','BrowserBack','GoBack','Backspace','XF86Back'];
+  document.addEventListener('keydown', function(e){
+    var k = e.key;
+    wakeCursor(false);
+    if(CHANNELS[playing] && CHANNELS[playing].page){ try{ serie.contentWindow.postMessage({cmd:'kick'}, '*'); }catch(x){} }
+    var d = digitOf(e);
+    if(d !== null){ e.preventDefault(); typeDigit(d); return; }
+    if(k === 'PageUp' || k === 'ChannelUp' || k === 'MediaTrackPrevious'){ e.preventDefault(); play(playing - 1); return; }
+    if(k === 'PageDown' || k === 'ChannelDown' || k === 'MediaTrackNext'){ e.preventDefault(); play(playing + 1); return; }
+    if(k === ' ' || k === 'MediaPlayPause'){ e.preventDefault(); if(CHANNELS[playing] && CHANNELS[playing].page){ try{ serie.contentWindow.postMessage({cmd:'toggle'}, '*'); }catch(x){} return; } if(video.paused) video.play().catch(function(){}); else video.pause(); return; }
+    if(buf !== "" && k === 'Enter'){ e.preventDefault(); commitDigits(); return; }
+    if(BACK.indexOf(k) > -1){ e.preventDefault(); if(isOpen()) closePanel(); else showOsd(); return; }
+
+    if(isOpen()){
+      armPanel();
+      if(k === 'ArrowUp'){ e.preventDefault(); setSel(sel - 1); }
+      else if(k === 'ArrowDown'){ e.preventDefault(); setSel(sel + 1); }
+      else if(k === 'Enter' || k === 'ArrowRight'){ e.preventDefault(); if(sel !== playing) play(sel); closePanel(); }
+      else if(k === 'ArrowLeft'){ e.preventDefault(); closePanel(); }
+    } else {
+      if(k === 'ArrowUp'){ e.preventDefault(); play(playing - 1); }
+      else if(k === 'ArrowDown'){ e.preventDefault(); play(playing + 1); }
+      else if(k === 'Enter'){
+        e.preventDefault();
+        if(msg.classList.contains('show')){ if(CHANNELS.length) play(playing); else loadPlaylist(); return; }
+        if(video.paused) video.play().catch(function(){});
+        openPanel();
+      }
+      else if(k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ContextMenu'){ e.preventDefault(); openPanel(); }
+      else if(k === 'i' || k === 'Info'){ toggleStats(); }
+    }
+  }, true);
+
+  try{
+    history.pushState({tv:1}, "");
+    window.addEventListener('popstate', function(){ history.pushState({tv:1}, ""); if(isOpen()) closePanel(); else showOsd(); });
+  }catch(e){}
+
+  document.addEventListener('click', function(){
+    if(CHANNELS[playing] && CHANNELS[playing].page){ try{ serie.contentWindow.postMessage({cmd:'kick'}, '*'); }catch(x){} }
+    if(video.paused) video.play().catch(function(){});
+    if(isOpen()) closePanel(); else openPanel();
+  });
+  function wakeCursor(show){
+    document.body.classList.toggle('nocursor', !show);
+    clearTimeout(cursorT);
+    if(show) cursorT = setTimeout(function(){ document.body.classList.add('nocursor'); }, 2500);
+  }
+  document.addEventListener('mousemove', function(){ wakeCursor(true); });
+  wakeCursor(false);
+
+  // ---- Infos techniques (touche 0) ----
+  var statsEl = document.getElementById('stats'), statsT;
+  function toggleStats(){
+    if(statsEl.classList.toggle('show')){ renderStats(); statsT = setInterval(renderStats, 1000); }
+    else clearInterval(statsT);
+  }
+  function renderStats(){
+    var c = CHANNELS[playing] || {}, lines = [];
+    lines.push("Chaîne     : " + (c.name || "-") + "  (" + (c.group || "") + ")");
+    lines.push("Image      : " + (video.videoWidth||0) + " x " + (video.videoHeight||0));
+    if(player && player.statisticsInfo){
+      var s = player.statisticsInfo;
+      if(s.speed) lines.push("Réception  : " + (s.speed * 8 / 1000).toFixed(2) + " Mbit/s");
+      if(s.decodedFrames !== undefined) lines.push("Images     : " + s.decodedFrames + " (perdues : " + (s.droppedFrames || 0) + ")");
+    }
+    var b = video.buffered, ahead = 0;
+    for(var i = 0; i < b.length; i++){ if(b.start(i) <= video.currentTime && b.end(i) >= video.currentTime) ahead = b.end(i) - video.currentTime; }
+    lines.push("Tampon     : " + ahead.toFixed(1) + " s");
+    lines.push("Relances   : " + retries);
+    statsEl.textContent = lines.join("\n");
+  }
+
+  function tick(){ var d = new Date(); clock.textContent = String(d.getHours()).padStart(2,'0') + ":" + String(d.getMinutes()).padStart(2,'0'); }
+  tick(); setInterval(tick, 10000);
+
+  // Rafraîchir la liste des chaînes toutes les 6 h (nouvelles chaînes ajoutées dans Tvheadend)
+  setInterval(function(){
+    fetch(PLAYLIST + "?t=" + Date.now(), { cache: "no-store" }).then(function(r){ return r.text(); }).then(function(t){
+      var fresh = parse(t); if(!fresh.length) return; fresh = withSeries(fresh);
+      var curId = CHANNELS[playing] && CHANNELS[playing].id;
+      CHANNELS = fresh; buildList();
+      CHANNELS.forEach(function(c, i){ if(c.id === curId) playing = i; });
+      items.forEach(function(b, j){ b.classList.toggle('playing', j === playing); });
+    }).catch(function(){});
+  }, 6 * 3600 * 1000);
+
+  loadPlaylist();
+})();
+</script>
+</body>
+</html>

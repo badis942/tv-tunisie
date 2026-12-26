@@ -72,8 +72,10 @@ function onYouTubeIframeAPIReady(){
 
 // Pause / lecture depuis la télécommande (touche lecture/pause, transmise par l'appli)
 window.addEventListener("message", function(e){
-  if(!player || !e.data || e.data.cmd !== "toggle") return;
-  if(player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo(); else player.playVideo();
+  if(!player || !e.data || !player.getPlayerState) return;
+  var playingNow = player.getPlayerState() === YT.PlayerState.PLAYING;
+  if(e.data.cmd === "toggle"){ if(playingNow) player.pauseVideo(); else player.playVideo(); }
+  if(e.data.cmd === "kick" && !playingNow){ player.unMute(); player.playVideo(); }
 });
 
 var s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
