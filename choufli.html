@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Choufli Hal</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none}
+  #p,#p iframe{position:fixed;inset:0;width:100vw;height:100vh;border:0;pointer-events:none}
+  #m{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff;font:22px system-ui,sans-serif;
+     background:rgba(0,0,0,.8);padding:14px 22px;border-radius:12px;text-align:center;display:none}
+</style>
+</head>
+<body>
+<div id="p"></div>
+<div id="m"></div>
+<script>
+// ===== Saisons de Choufli Hal, dans l'ordre =====
+// Pour ajouter une saison : copier une ligne, changer le numéro et l'identifiant
+// de playlist (ce qui suit "list=" dans le lien YouTube), puis enregistrer.
+var SAISONS = [
+  { saison: 1, list: "PLJ42SUYk3_Q8dUWcl-f1M5kf_KhwQAhNY" },
+  { saison: 2, list: "PLJ42SUYk3_Q_2aTOKeMhkDhfR-il5S8Cn" },
+  { saison: 3, list: "PLJ42SUYk3_Q8RgjOKZB9t1KJHmRDio6u3" },
+  { saison: 4, list: "PLJ42SUYk3_Q_n8dmyc_2QOwiP5sN2ax6D" },
+  { saison: 5, list: "PLJ42SUYk3_Q-fUq2C2-_82RcQ1-I9UPd7" },
+  // { saison: 6, list: "COLLER_ICI" },
+];
+
+var KEY = "choufli-position", st = { s: 0, i: 0, t: 0 }, player, saveT, errors = 0;
+try{ var o = JSON.parse(localStorage.getItem(KEY)); if(o && o.s < SAISONS.length) st = o; }catch(e){}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
+function msg(t){ var m = document.getElementById('m'); m.textContent = t || ""; m.style.display = t ? "block" : "none"; }
+
+function loadSeason(s, i, t){
+  st = { s: s, i: i || 0, t: t || 0 }; save();
+  player.loadPlaylist({ list: SAISONS[s].list, listType: "playlist", index: st.i, startSeconds: st.t });
+}
+function nextSeason(){ loadSeason((st.s + 1) % SAISONS.length, 0, 0); }
+
+function onYouTubeIframeAPIReady(){
+  player = new YT.Player("p", {
+    width: "100%", height: "100%",
+    playerVars: { autoplay: 1, controls: 0, disablekb: 1, fs: 0, rel: 0, iv_load_policy: 3, playsinline: 1 },
+    events: {
+      onReady: function(){ loadSeason(st.s, st.i, st.t); },
+      onStateChange: function(e){
+        if(e.data === YT.PlayerState.PLAYING){
+          msg(""); errors = 0;
+          clearInterval(saveT);
+          saveT = setInterval(function(){
+            var i = player.getPlaylistIndex();
+            if(i >= 0){ st.i = i; st.t = Math.max(0, Math.floor(player.getCurrentTime()) - 5); save(); }
+          }, 5000);
+        }
+        if(e.data === YT.PlayerState.ENDED){
+          var pl = player.getPlaylist() || [], i = player.getPlaylistIndex();
+          if(i >= pl.length - 1) nextSeason();          // fin de saison : saison suivante (ou retour à la 1)
+          else { st.i = i + 1; st.t = 0; save(); }
+        }
+      },
+      onError: function(){
+        // Vidéo supprimée ou bloquée : on passe à la suivante
+        if(++errors > 40){ msg("Choufli Hal indisponible pour le moment."); return; }
+        var pl = player.getPlaylist() || [], i = player.getPlaylistIndex();
+        if(pl.length && i < pl.length - 1){ st.i = i + 1; st.t = 0; save(); player.playVideoAt(st.i); }
+        else nextSeason();
+      }
+    }
+  });
+}
+
+// Pause / lecture depuis la télécommande (touche lecture/pause, transmise par l'appli)
+window.addEventListener("message", function(e){
+  if(!player || !e.data || e.data.cmd !== "toggle") return;
+  if(player.getPlayerState() === YT.PlayerState.PLAYING) player.pauseVideo(); else player.playVideo();
+});
+
+var s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; document.head.appendChild(s);
+setTimeout(function(){ if(!player) msg("Connexion à YouTube impossible…"); }, 15000);
+</script>
+</body>
+</html>
