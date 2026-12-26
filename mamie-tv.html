@@ -108,6 +108,33 @@
   .ch img{width:44px;height:44px;object-fit:contain;flex:none;border-radius:8px;background:rgba(255,255,255,.06)}
   .osd img{width:64px;height:64px;object-fit:contain;border-radius:12px;background:rgba(255,255,255,.08)}
   .osd .grpname{color:var(--mute);font-size:15px}
+  /* ===== Menu des chaînes : version compacte pour grand écran ===== */
+  .panel{top:4vh;bottom:4vh;left:2vw;width:24vw;min-width:250px;padding:2vh 1.2vw;gap:1.2vh;
+    background:rgba(10,10,14,.93);border:1px solid rgba(255,255,255,.08);border-radius:2vh;
+    box-shadow:0 2vh 6vh rgba(0,0,0,.6);transform:translateX(-112%)}
+  .brand{gap:.8vw;margin:0 0 .4vh}
+  .logo{width:3.6vh;height:3.6vh;border-radius:1vh}
+  .logo svg{width:2.2vh;height:2.2vh}
+  .brand h1{font-size:2.2vh;font-weight:700}
+  .brand small{font-size:1.3vh}
+  .grpbar{padding:1vh 1vw;border-radius:1.2vh;font-size:2vh;letter-spacing:.15em}
+  .grpbar span{font-size:1.6vh}
+  .grpbar small{font-size:1.2vh;letter-spacing:0}
+  #list{gap:.5vh;padding:.3vh .2vw}
+  .ch{gap:.9vw;padding:.8vh .7vw;border-radius:1.1vh;border:none;background:transparent;transform:none !important}
+  .ch .n{width:4.2vh;height:4.2vh;border-radius:.9vh;font-size:1.8vh;background:rgba(255,255,255,.08)}
+  .ch img{width:3.4vh;height:3.4vh;border-radius:.6vh}
+  .ch .nm{font-size:2.1vh;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ch > span:not(.n):not(.live){min-width:0;flex:1}
+  .ch .live{font-size:0;width:1vh;height:1vh;border-radius:50%;background:var(--red2);flex:none}
+  .ch.playing{background:rgba(231,0,19,.18)}
+  .ch.playing .n{background:var(--red);color:#fff}
+  .ch.playing .live{opacity:1}
+  .ch.sel{background:#fff;color:#111}
+  .ch.sel .n{background:#111;color:#fff}
+  .ch.sel.playing .n{background:var(--red)}
+  .help{font-size:1.4vh;line-height:1.9}
+  .help b{padding:0 .5vw;border-radius:.5vh}
 </style>
 </head>
 <body>
@@ -154,11 +181,17 @@
   // Séries qui tournent en boucle comme une chaîne (lecteur YouTube officiel).
   // Les saisons se règlent dans choufli.html sur GitHub : rien à changer ici.
   var SERIES = [
-    { num: 30, name: "Choufli Hal", group: "Séries", id: "serie:choufli",
+    { num: 30, name: "Choufli Hal", group: "Tunisie", id: "serie:choufli",
       page: "https://badis942.github.io/tv-tunisie/choufli.html" }
   ];
   function withSeries(list){
-    return list.concat(SERIES.map(function(x){ return { num: x.num, name: x.name, group: x.group, id: x.id, page: x.page, logo: "" }; }));
+    var out = list.slice();
+    SERIES.forEach(function(x){
+      var c = { num: x.num, name: x.name, group: x.group, id: x.id, page: x.page, logo: "" }, at = -1;
+      out.forEach(function(o, i){ if(o.group === x.group) at = i; });
+      if(at < 0) out.push(c); else out.splice(at + 1, 0, c);
+    });
+    return out;
   }
   var serie = document.getElementById('serie');
 
